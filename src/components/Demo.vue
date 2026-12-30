@@ -42,7 +42,7 @@ const params = {
 
 async function initCesium() {
   viewer = new Cesium.Viewer('cesiumContainer', {
-    timeline: true,
+    timeline: false,
     animation: false,
     infoBox: false,
     baseLayerPicker: false,
