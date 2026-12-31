@@ -9,8 +9,9 @@ import {
 import { playerController } from 'cesium-player-controller'
 import { createVolumetricClouds } from '../clouds/volumetricClouds'
 
-// Cesium 静态资源路径（Workers/Assets/Widgets/ThirdParty 已放在 public 下）
-window.CESIUM_BASE_URL = '/'
+// Cesium 静态资源路径（Workers/Assets/Widgets/ThirdParty 已放在 public 下）。
+// index.html 已将其设为 './'；这里仅作组件被单独使用时的兜底。
+window.CESIUM_BASE_URL = window.CESIUM_BASE_URL || import.meta.env.BASE_URL
 
 let viewer = null
 let player = null
@@ -70,13 +71,18 @@ async function initCesium() {
     viewer.camera.frustum.fov = Cesium.Math.toRadians(90)
   }
 
+  terrain: Cesium.Terrain.fromWorldTerrain({
+    requestWaterMask: true, // 添加水纹
+    requestVertexNormals: true // 添加光照效果
+  }),
+
 
   viewer.scene.light = new Cesium.SunLight({
     color: Cesium.Color.fromCssColorString('#FFE0A3'),
     intensity: 8.0
   })
-  viewer.clock.shouldAnimate = true
-  viewer.scene.debugShowFramesPerSecond = true
+  viewer.clock.shouldAnimate = true;
+  viewer.scene.debugShowFramesPerSecond = false;
   viewer.scene.postProcessStages.fxaa.enabled = true;
 
   if (viewer.cesiumWidget?.creditContainer) {
@@ -91,6 +97,11 @@ async function initCesium() {
   const modelLat = 35.7148;
   const modelHeight = 20;
   const position = Cartesian3.fromDegrees(modelLon, modelLat, modelHeight);
+  // 人物驾驶状态
+  let isDriving = false
+
+  // 驾驶时的人物额外旋转角度
+  const drivingRotation = Cesium.Math.toRadians(90)
 
   // 以摆放点为原点的本地 ENU 坐标系矩阵
   const modelMatrix = Transforms.eastNorthUpToFixedFrame(position, undefined, new Matrix4());
@@ -127,19 +138,7 @@ async function initCesium() {
     new Cartesian3()
   )
 
-  const terrainRect = Cesium.Rectangle.fromDegrees(
-    modelLon - 0.01,
-    modelLat - 0.01,
-    modelLon + 0.01,
-    modelLat + 0.01
-  )
-
   player = new playerController()
-
-  // 控制台查看动画状态切换，便于排查
-  player.onAnimationChange = (name) => {
-    console.log('当前动画状态:', name)
-  }
 
   await player.init({
     viewer,
@@ -175,6 +174,13 @@ async function initCesium() {
       flyHoverRightAnim: 'flying',
       flyHoverUpAnim: 'flying',
       flyHoverDownAnim: 'flying',
+      drivingAnim: "driving", 
+
+
+      gravity: -2400,     // 重力基准值，会按 scale 缩放
+      jumpHeight: 600,    // 跳跃高度基准值，会按 scale 缩放
+      speed: 300,         // 移动速度基准值，会按 scale 缩放
+      flySpeed: 2100,     // 飞行速度基准值，会按 scale 缩放
 
       // 模型朝向校正（如果人物面朝的方向不对，调这两个值）
       rotateY: -Math.PI / 2,
@@ -197,11 +203,56 @@ async function initCesium() {
       },
       // 地形兜底
       {
-        type: "terrain",
-        rectangle: terrainRect,
-        resolution: 48,
+        type: "streaming-terrain",
+        level: 16,
+        radius: 350,
+        releaseRadius: 525,
+        lookAheadSeconds: 1,
+        fallbackDelayMs: 250,
+        maxConcurrentRequests: 2,
+        maxBuildsPerFrame: 1,
+        maxActiveTiles: 48,
+        maxCachedMeshes: 64,
+        rebaseDistance: 10_000,
       },
-    ]
+    ],
+
+    isShowMobileControls: true,    // 移动端是否显示虚拟控制 UI
+    mobileControls: {              // 移动端按钮显隐与样式（默认全部显示）
+      joystick: true,             // 是否显示摇杆，默认 true
+      jump: {                     // true 显示；对象可自定义布局和图片
+        icon: "./jump.svg",
+        // brakeIcon: "/brake.svg",
+        right: 24,
+        bottom: 32,
+        size: 64,
+      },
+      fly: true,                  // 是否显示飞行按钮，默认 true
+      view: true,                 // 是否显示视角按钮，默认 true
+      vehicle: true,
+    },
+  })
+
+  const vehicleEnu = Transforms.eastNorthUpToFixedFrame(position, undefined, new Matrix4())
+  const vehicleInitPos = Matrix4.multiplyByPoint(
+    vehicleEnu,
+    new Cartesian3(-170, 140, 105 + 2),
+    new Cartesian3()
+  )
+  // 车辆控制
+  await player.loadVehicleModel({
+    url: "./glb/sedan.glb",
+    position: Cartesian3.clone(vehicleInitPos),
+
+    wheelsNames: ["Wheel_LF", "Wheel_RF", "Wheel_LR", "Wheel_RR"],
+
+    // 驾驶位位置
+    driverSeatPosition: new Cartesian3(-0.19, 0.8, 0.54),
+
+    // 驾驶位水平旋转90度
+    driverSeatRotation: Cesium.Math.toRadians(90),
+
+    scale: 10,
   })
 
   player.setDebug(params.debug)
@@ -220,8 +271,6 @@ async function initCesium() {
       model.show = !isFirstPerson
     }
   }
-
-  console.log('玩家模型当前动画状态:', player.getCurrentPlayerAnimationName())
 
   const cameraOffset = new Cesium.HeadingPitchRange(
     0,

@@ -111,13 +111,16 @@ function createNoiseTexture(viewer) {
 
 const DEFAULTS = {
   enabled: true,
-  coverage: 0.45,
-  density: 0.008,
-  baseHeight: 1300,
-  thickness: 3600,
-  scale: 8500,
-  detailStrength: 0.4,
-  detailScale: 1600,
+
+  // 默认薄云
+  coverage: 0.34,
+  density: 0.006,
+  baseHeight: 1600,
+  thickness: 2200,
+  scale: 12000,
+  detailStrength: 0.28,
+  detailScale: 1800,
+
   windSpeed: 96,
   windAngle: 35,
   evolutionSpeed: 1.0,
@@ -354,6 +357,7 @@ export function createVolumetricClouds(viewer) {
   lightFolder.close()
   windFolder.close()
   presetFolder.close()
+  gui.close()
 
   function destroy() {
     viewer.scene.preUpdate.removeEventListener(onPreUpdate)

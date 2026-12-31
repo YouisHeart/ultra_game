@@ -5,8 +5,9 @@ import 'cesium/Build/Cesium/Widgets/widgets.css'
 import { playerController } from 'cesium-player-controller'
 import { createVolumetricClouds } from '../clouds/volumetricClouds'
 
-// Cesium 静态资源路径（Workers/Assets/Widgets/ThirdParty 已放在 public 下）
-window.CESIUM_BASE_URL = '/'
+// Cesium 静态资源路径（Workers/Assets/Widgets/ThirdParty 已放在 public 下）。
+// index.html 已将其设为 './'；这里仅作组件被单独使用时的兜底。
+window.CESIUM_BASE_URL = window.CESIUM_BASE_URL || import.meta.env.BASE_URL
 
 let viewer = null
 let player = null
@@ -37,7 +38,7 @@ const params = {
 // 离线数据配置（public/local-assets.json，可选）
 async function loadLocalAssetsConfig() {
   try {
-    const response = await fetch('/local-assets.json')
+    const response = await fetch(`${import.meta.env.BASE_URL}local-assets.json`)
     if (!response.ok) {
       return {}
     }
